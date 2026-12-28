@@ -432,9 +432,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
                     <Input placeholder='1' {...field} />
                   </FormControl>
                   <FormDescription>
-                    {t(
-                      'Optional tenant-id header sent to the token endpoint'
-                    )}
+                    {t('Optional tenant-id header sent to the token endpoint')}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
