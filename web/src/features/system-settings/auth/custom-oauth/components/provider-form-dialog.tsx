@@ -106,6 +106,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
       email_field: '',
       well_known: '',
       auth_style: 0,
+      tenant_id: '',
       access_policy: '',
       access_denied_message: '',
     },
@@ -137,6 +138,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
         email_field: props.provider.email_field || '',
         well_known: props.provider.well_known || '',
         auth_style: props.provider.auth_style ?? 0,
+        tenant_id: props.provider.tenant_id || '',
         access_policy: props.provider.access_policy || '',
         access_denied_message: props.provider.access_denied_message || '',
       })
@@ -158,6 +160,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
         email_field: '',
         well_known: '',
         auth_style: 0,
+        tenant_id: '',
         access_policy: '',
         access_denied_message: '',
       })
@@ -413,6 +416,25 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
                   </Select>
                   <FormDescription>
                     {t('How client credentials are sent to the token endpoint')}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='tenant_id'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Tenant ID Header')}</FormLabel>
+                  <FormControl>
+                    <Input placeholder='1' {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Optional tenant-id header sent to the token endpoint'
+                    )}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

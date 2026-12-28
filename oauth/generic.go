@@ -96,6 +96,11 @@ func (p *GenericOAuthProvider) ExchangeToken(ctx context.Context, code string, c
 	values.Set("grant_type", "authorization_code")
 	values.Set("code", code)
 	values.Set("redirect_uri", redirectUri)
+	// Pass the callback state through: IdPs that bind state to the authorization
+	// code (e.g. yudao) reject the exchange when it is missing or mismatched.
+	if state := c.Query("state"); state != "" {
+		values.Set("state", state)
+	}
 
 	// Determine auth style
 	authStyle := p.config.AuthStyle
@@ -123,6 +128,12 @@ func (p *GenericOAuthProvider) ExchangeToken(ctx context.Context, code string, c
 		// Basic Auth
 		credentials := base64.StdEncoding.EncodeToString([]byte(p.config.ClientId + ":" + p.config.ClientSecret))
 		req.Header.Set("Authorization", "Basic "+credentials)
+	}
+
+	// Some IdPs (e.g. yudao) scope the authorization-code/token lookup by tenant
+	// and reject the exchange when the tenant-id header is missing.
+	if tenantID := strings.TrimSpace(p.config.TenantID); tenantID != "" {
+		req.Header.Set("tenant-id", tenantID)
 	}
 
 	logger.LogDebug(ctx, "[OAuth-Generic-%s] ExchangeToken: token_endpoint=%s, redirect_uri=%s, auth_style=%d",
@@ -170,6 +181,24 @@ func (p *GenericOAuthProvider) ExchangeToken(ctx context.Context, code string, c
 		tokenResponse.AccessToken = parsedValues.Get("access_token")
 		tokenResponse.TokenType = parsedValues.Get("token_type")
 		tokenResponse.Scope = parsedValues.Get("scope")
+	} else if tokenResponse.AccessToken == "" && tokenResponse.Error == "" {
+		// Some IdPs (e.g. yudao) wrap the payload in an envelope such as
+		// {"code":0,"data":{"access_token":...},"msg":""}. Fall back to the
+		// nested fields so a wrapped success still exchanges, and surface a
+		// wrapped business error instead of an opaque "empty access token".
+		if code := gjson.Get(bodyStr, "code"); code.Exists() && code.Int() != 0 {
+			msg := gjson.Get(bodyStr, "msg").String()
+			logger.LogError(ctx, common.LogText("[OAuth-Generic-%s] ExchangeToken envelope error: code=%d msg=%s", p.config.Slug, code.Int(), msg))
+			return nil, NewOAuthErrorWithRaw(common.NewMessage(msgTokenFailed, map[string]any{"provider": p.config.Name}), msg)
+		}
+		if data := gjson.Get(bodyStr, "data"); data.Exists() {
+			tokenResponse.AccessToken = data.Get("access_token").String()
+			tokenResponse.TokenType = data.Get("token_type").String()
+			tokenResponse.RefreshToken = data.Get("refresh_token").String()
+			tokenResponse.ExpiresIn = int(data.Get("expires_in").Int())
+			tokenResponse.Scope = data.Get("scope").String()
+			tokenResponse.IDToken = data.Get("id_token").String()
+		}
 	}
 
 	if tokenResponse.Error != "" {
