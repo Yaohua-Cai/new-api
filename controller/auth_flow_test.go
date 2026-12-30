@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -27,6 +28,8 @@ import (
 	"github.com/pquerna/otp/totp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -1163,6 +1166,119 @@ func TestOAuthRegistrationPersistsInviter(t *testing.T) {
 			assert.Equal(t, created.Id, existing.Id)
 			require.NoError(t, db.First(&stored, created.Id).Error)
 			assert.Equal(t, tc.want, stored.InviterId, "login must not reassign the inviter")
+		})
+	}
+}
+
+// setupFindOrCreateOAuthEngine runs the findOrCreateOAuthUser matrix on the
+// requested engine. MySQL and PostgreSQL run only when TEST_MYSQL_DSN /
+// TEST_POSTGRES_DSN point at an empty test database, matching the
+// TestDeleteRedemptionBatch convention.
+func setupFindOrCreateOAuthEngine(t *testing.T, dialect string) *oauth.GenericOAuthProvider {
+	t.Helper()
+	var driver gorm.Dialector
+	dbType := common.DatabaseTypeSQLite
+	switch dialect {
+	case "sqlite":
+		driver = sqlite.Open(":memory:")
+	case "mysql":
+		dsn := os.Getenv("TEST_MYSQL_DSN")
+		if dsn == "" {
+			t.Skip("TEST_MYSQL_DSN is not configured")
+		}
+		driver = mysql.Open(dsn)
+		dbType = common.DatabaseTypeMySQL
+	case "postgres":
+		dsn := os.Getenv("TEST_POSTGRES_DSN")
+		if dsn == "" {
+			t.Skip("TEST_POSTGRES_DSN is not configured")
+		}
+		driver = postgres.Open(dsn)
+		dbType = common.DatabaseTypePostgreSQL
+	default:
+		t.Fatalf("unknown dialect %q", dialect)
+	}
+	db, err := gorm.Open(driver, &gorm.Config{})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	sqlDB.SetMaxOpenConns(1)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	versionQuery := map[string]string{
+		"sqlite": "SELECT sqlite_version()", "mysql": "SELECT version()", "postgres": "SELECT version()",
+	}[dialect]
+	var version string
+	require.NoError(t, db.Raw(versionQuery).Scan(&version).Error)
+	t.Logf("database version: %s", version)
+
+	previousDB, previousLogDB := model.DB, model.LOG_DB
+	previousMain, previousLog := common.MainDatabaseType(), common.LogDatabaseType()
+	previousRedis := common.RedisEnabled
+	model.DB, model.LOG_DB = db, db
+	common.SetDatabaseTypes(dbType, dbType)
+	common.RedisEnabled = false
+	t.Cleanup(func() {
+		model.DB, model.LOG_DB = previousDB, previousLogDB
+		common.SetDatabaseTypes(previousMain, previousLog)
+		common.RedisEnabled = previousRedis
+	})
+	for _, table := range []any{&model.User{}, &model.UserOAuthBinding{}} {
+		require.False(t, db.Migrator().HasTable(table), "use an empty test database")
+		require.NoError(t, db.AutoMigrate(table))
+		t.Cleanup(func() { require.NoError(t, db.Migrator().DropTable(table)) })
+	}
+	return oauth.NewGenericOAuthProvider(&model.CustomOAuthProvider{
+		Id: 1, Name: "SSO", Slug: "sso", Enabled: true,
+	})
+}
+
+func TestFindOrCreateOAuthUserExistingUsernameGuidance(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			provider := setupFindOrCreateOAuthEngine(t, dialect)
+			require.NoError(t, model.DB.Create(&model.User{
+				Username: "alice", Password: "hashed", Role: common.RoleCommonUser, Status: common.UserStatusEnabled,
+			}).Error)
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodGet, "/api/oauth/sso", nil)
+
+			user, migration, err := findOrCreateOAuthUser(c, provider, &oauth.OAuthUser{
+				ProviderUserID: "ext-existing", Username: "alice",
+			}, &oauth.OAuthToken{}, "")
+
+			require.Nil(t, user)
+			require.Nil(t, migration)
+			var existing *OAuthExistingAccountError
+			require.ErrorAs(t, err, &existing)
+			assert.Equal(t, "alice", existing.Username)
+
+			var users, bindings int64
+			require.NoError(t, model.DB.Model(&model.User{}).Count(&users).Error)
+			require.NoError(t, model.DB.Model(&model.UserOAuthBinding{}).Count(&bindings).Error)
+			assert.EqualValues(t, 1, users, "an existing username must not spawn a duplicate account")
+			assert.Zero(t, bindings, "guidance must not link without proving account ownership")
+		})
+	}
+}
+
+func TestFindOrCreateOAuthUserCreatesWhenUsernameFree(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			provider := setupFindOrCreateOAuthEngine(t, dialect)
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodGet, "/api/oauth/sso", nil)
+
+			user, _, err := findOrCreateOAuthUser(c, provider, &oauth.OAuthUser{
+				ProviderUserID: "ext-new", Username: "bob",
+			}, &oauth.OAuthToken{}, "")
+
+			require.NoError(t, err)
+			require.NotNil(t, user)
+			assert.Equal(t, "bob", user.Username)
+
+			var binding model.UserOAuthBinding
+			require.NoError(t, model.DB.Where("provider_id = ? AND provider_user_id = ?", 1, "ext-new").First(&binding).Error)
+			assert.Equal(t, user.Id, binding.UserId, "new accounts must carry the provider binding")
 		})
 	}
 }

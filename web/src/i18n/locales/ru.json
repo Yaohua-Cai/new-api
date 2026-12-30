@@ -571,6 +571,7 @@
     "Amount the user pays to purchase this plan (USD).": "Сумма, которую пользователь платит за покупку этого тарифа (USD).",
     "Amount the user pays to purchase this plan; the actual currency depends on the payment gateway.": "Сумма, которую пользователь платит за покупку тарифа; фактическая валюта зависит от платёжного шлюза.",
     "Amount to pay:": "Сумма к оплате:",
+    "An account named {{username}} already exists. Sign in to that account first, then link {{provider}} in account settings": "Учётная запись с именем {{username}} уже существует. Сначала войдите в неё, затем привяжите {{provider}} в настройках аккаунта",
     "An empty field uses the system website address. If Passkeys already work, keep the existing domain.": "Если поле пустое, используется адрес сайта системы. Если ключи доступа уже работают, сохраните текущий домен.",
     "An expression draft already exists. Open the Expression tab to keep editing it.": "Черновик выражения уже существует. Откройте вкладку «Выражение», чтобы продолжить редактирование.",
     "An unexpected error occurred": "Произошла непредвиденная ошибка",

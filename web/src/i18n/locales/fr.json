@@ -571,6 +571,7 @@
     "Amount the user pays to purchase this plan (USD).": "Montant que l'utilisateur paie pour acheter ce forfait (USD).",
     "Amount the user pays to purchase this plan; the actual currency depends on the payment gateway.": "Montant que l'utilisateur paie pour acheter ce forfait ; la devise réelle dépend de la passerelle de paiement.",
     "Amount to pay:": "Montant à payer :",
+    "An account named {{username}} already exists. Sign in to that account first, then link {{provider}} in account settings": "Un compte nommé {{username}} existe déjà. Connectez-vous d'abord à ce compte, puis liez {{provider}} dans les paramètres du compte",
     "An empty field uses the system website address. If Passkeys already work, keep the existing domain.": "Si ce champ est vide, l’adresse du site système est utilisée. Si les clés d’accès fonctionnent déjà, conservez le domaine actuel.",
     "An expression draft already exists. Open the Expression tab to keep editing it.": "Un brouillon d’expression existe déjà. Ouvrez l’onglet Expression pour continuer à le modifier.",
     "An unexpected error occurred": "Une erreur inattendue est survenue",

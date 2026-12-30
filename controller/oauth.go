@@ -318,13 +318,15 @@ func handleOAuthLogin(c *gin.Context, provider oauth.Provider, oauthUser *oauth.
 			common.ApiErrorT(c, "Email address is already in use")
 			return
 		}
-		switch err.(type) {
+		switch e := err.(type) {
 		case *OAuthUserDeletedError:
 			common.ApiErrorT(c, "User has been deleted")
 		case *OAuthRegistrationDisabledError:
 			common.ApiErrorT(c, "New user registration has been disabled by administrator")
 		case *OAuthEmailAlreadyTakenError:
 			common.ApiErrorT(c, "Email address is already in use")
+		case *OAuthExistingAccountError:
+			common.ApiErrorT(c, "An account named {{username}} already exists. Sign in to that account first, then link {{provider}} in account settings", map[string]any{"username": e.Username, "provider": provider.GetName()})
 		case *OAuthLegacyBindingNotConfirmedError:
 			common.ApiErrorT(c, "This {{provider}} account cannot be linked to an existing account automatically, please sign in or register another way and then link {{provider}} in account settings", providerParams(provider.GetName()))
 		default:
@@ -417,6 +419,22 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 			return nil, nil, &OAuthUserDeletedError{}
 		}
 		return user, nil, nil
+	}
+
+	// The login name already belongs to a dashboard account that never linked
+	// this provider (typically a password registration made before SSO existed).
+	// Creating another account would split the identity, but silently linking
+	// would let an open registration squat the name and receive the SSO login,
+	// so the user must prove ownership of the existing account through the
+	// verified bind flow in account settings first.
+	if oauthUser.Username != "" {
+		existing, err := model.GetUserByUsername(oauthUser.Username)
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil, err
+		}
+		if existing != nil {
+			return nil, nil, &OAuthExistingAccountError{Username: existing.Username}
+		}
 	}
 
 	// Legacy GitHub bindings stored the login name, which only points at a
@@ -614,6 +632,16 @@ type OAuthLegacyBindingNotConfirmedError struct{}
 
 func (e *OAuthLegacyBindingNotConfirmedError) Error() string {
 	return "legacy binding was not confirmed"
+}
+
+// OAuthExistingAccountError reports an IdP identity whose login name already
+// belongs to a dashboard account that has not linked this provider yet.
+type OAuthExistingAccountError struct {
+	Username string
+}
+
+func (e *OAuthExistingAccountError) Error() string {
+	return "existing account with the same username has not linked this provider"
 }
 
 // handleOAuthError handles OAuth errors and returns a web console message

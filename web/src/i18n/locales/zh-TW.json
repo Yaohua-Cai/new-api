@@ -571,6 +571,7 @@
     "Amount the user pays to purchase this plan (USD).": "用戶購買該套餐需支付的金額（美元）。",
     "Amount the user pays to purchase this plan; the actual currency depends on the payment gateway.": "用戶購買該套餐需支付的金額，具體幣種由支付渠道決定",
     "Amount to pay:": "待支付金額：",
+    "An account named {{username}} already exists. Sign in to that account first, then link {{provider}} in account settings": "已存在名為 {{username}} 的帳號。請先登入該帳號，然後在帳戶設定中綁定 {{provider}}",
     "An empty field uses the system website address. If Passkeys already work, keep the existing domain.": "留空時使用系統網站位址。若通行金鑰已能正常使用，請保留現有網域。",
     "An expression draft already exists. Open the Expression tab to keep editing it.": "已有計費運算式草稿，請開啟「計費運算式」分頁繼續編輯。",
     "An unexpected error occurred": "發生意外錯誤",

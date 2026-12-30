@@ -571,6 +571,7 @@
     "Amount the user pays to purchase this plan (USD).": "Amount the user pays to purchase this plan (USD).",
     "Amount the user pays to purchase this plan; the actual currency depends on the payment gateway.": "Amount the user pays to purchase this plan; the actual currency depends on the payment gateway.",
     "Amount to pay:": "Amount to pay:",
+    "An account named {{username}} already exists. Sign in to that account first, then link {{provider}} in account settings": "An account named {{username}} already exists. Sign in to that account first, then link {{provider}} in account settings",
     "An empty field uses the system website address. If Passkeys already work, keep the existing domain.": "An empty field uses the system website address. If Passkeys already work, keep the existing domain.",
     "An expression draft already exists. Open the Expression tab to keep editing it.": "An expression draft already exists. Open the Expression tab to keep editing it.",
     "An unexpected error occurred": "An unexpected error occurred",

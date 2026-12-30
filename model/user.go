@@ -518,6 +518,19 @@ func GetUserById(id int, selectAll bool) (*User, error) {
 	return &user, err
 }
 
+// GetUserByUsername returns the active account with the given login name.
+// Soft-deleted accounts are excluded, so their reserved names never resolve.
+func GetUserByUsername(username string) (*User, error) {
+	if username == "" {
+		return nil, common.NewMessage("username is empty")
+	}
+	var user User
+	if err := DB.Where("username = ?", username).First(&user).Error; err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
 // GetSelfUserById reads dashboard profile data and password existence in one
 // query. The password hash and management access token are never selected.
 func GetSelfUserById(id int) (*User, error) {
